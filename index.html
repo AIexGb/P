@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Ramo de gerberas</title>
+
+    <style>
+        :root {
+            color-scheme: dark;
+        }
+
+        html,
+        body {
+            margin: 0;
+            height: 100%;
+            background: #000;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        #brillo {
+            filter: blur(9px);
+            mix-blend-mode: screen;
+            opacity: 0.75;
+            pointer-events: none;
+        }
+
+        button {
+            position: fixed;
+            left: 50%;
+            bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+            transform: translateX(-50%);
+            padding: 9px 20px;
+            border: 1px solid rgba(255, 130, 185, 0.45);
+            border-radius: 99px;
+            background: rgba(255, 95, 162, 0.08);
+            color: #ffc4dd;
+            font: italic 16px Georgia, serif;
+            cursor: pointer;
+            transition: background 0.6s;
+        }
+
+        button:hover {
+            background: rgba(255, 95, 162, 0.22);
+        }
+
+        button:focus-visible {
+            outline: 2px solid #ff8ac0;
+            outline-offset: 3px;
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="c" aria-label="Gerberas rosas hecho de partículas"></canvas>
+    <canvas id="brillo" aria-hidden="true"></canvas>
+
+    <button id="btn" aria-pressed="false">Abrir nota</button>
+
+<script>
+    const MENSAJE = ``;
+
+    const c=document.getElementById('c'), ctx=c.getContext('2d');
+    const g=document.getElementById('brillo'), gx=g.getContext('2d');
+    const btn=document.getElementById('btn');
+    const P=[], PI=Math.PI, TAU=PI*2;
+    const rnd=(a=0,b=1)=>a+Math.random()*(b-a);
+    const lim=v=>v<0?0:v>1?1:v;
+    const suave=v=>v*v*v*(v*(v*6-15)+10);
+    const mezcla=(a,b,t)=>a+(b-a)*t;
+
+    function add(x,y,z,col,k,ini,dur=6){
+      const a=rnd(0,TAU), u=rnd(-1,1), d=3.3*Math.cbrt(Math.random()), s=Math.sqrt(1-u*u);
+      P.push({x,y,z,r:col[0]*k,g:col[1]*k,b:col[2]*k,
+        cx:d*s*Math.cos(a),cy:d*u*.8,cz:d*s*Math.sin(a),
+        ini:ini+rnd(0,2.5),dur,f:rnd(0,TAU),ret:Math.random()});
+    }
+
+
+    const flores=[
+      {c:[0,1.35,.15],   ax:.22,ay:0,   ini:2},
+      {c:[-1.15,.62,0],  ax:.18,ay:-.45,ini:9},
+      {c:[1.15,.55,-.05],ax:.18,ay:.45, ini:14}
+    ];
+    function cabeza(f){
+      const poner=(x,y,z,col,k,extra=0)=>{
+        const y1=y*Math.cos(f.ax)+z*Math.sin(f.ax), z1=-y*Math.sin(f.ax)+z*Math.cos(f.ax);
+        const x2=x*Math.cos(f.ay)+z1*Math.sin(f.ay), z2=-x*Math.sin(f.ay)+z1*Math.cos(f.ay);
+        add(f.c[0]+x2,f.c[1]+y1,f.c[2]+z2,col,k,f.ini+extra);
+      };
+      //pétalos, inicio, largo, medio ancho, altura, partículas, color base, color punta
+      [[30,.2,.57,.052,0,3600,[225,30,110],[255,135,190]],
+       [26,.18,.42,.045,.05,1900,[245,55,135],[255,180,214]],
+       [34,.16,.16,.02,.09,600,[255,100,160],[255,205,228]]
+      ].forEach(([n,r0,largo,ancho,alto,total,c1,c2],capa)=>{
+        const giro=capa*.11, vari=Array.from({length:n},()=>[rnd(.9,1.08),rnd(-.03,.03),rnd(-.04,.04)]);
+        for(let i=0;i<total;i++){
+          const j=i%n, [l,dz,da]=vari[j], t=Math.random();
+          const borde=Math.random()<.45;
+          const s=borde?(Math.random()<.5?-1:1):rnd(-1,1);
+          const w=ancho*Math.pow(Math.sin(PI*(t*.88+.08)),.6)*s;
+          const r=r0+t*largo*l, a=j/n*TAU+giro+da;
+          const z=alto+dz*t+.17*Math.sin(t*PI*.7)-.09*t*t;
+          const col=[0,1,2].map(q=>mezcla(c1[q],c2[q],t));
+          poner(Math.cos(a)*r-Math.sin(a)*w,Math.sin(a)*r+Math.cos(a)*w,z,col,borde?.75:.45,capa*.7);
+        }
+      });
+      for(let i=0;i<900;i++){ //centro
+        const q=Math.sqrt(i/900), a=i*2.39996, anillo=q>.68;
+        poner(Math.cos(a)*q*.19,Math.sin(a)*q*.19,.14-q*q*.07+rnd(0,.02),
+          anillo?[255,200,70]:[150,40,60],anillo?.7:.8,.5);
+      }
+    }
+    flores.forEach(cabeza);
+
+    //tallos
+    const bez=(a,b,d,t)=>(1-t)*(1-t)*a+2*(1-t)*t*b+t*t*d;
+    flores.forEach(f=>{
+      const [hx,hy,hz]=f.c, fin=[-hx*.25,-2.2];
+      for(let i=0;i<1200;i++){
+        const t=i/1200, a=rnd(0,TAU); let x,y,z;
+        if(t<.7){const u=t/.7; x=bez(hx,hx*.45,hx*.05,u); y=bez(hy,hy*.15,-1.05,u); z=bez(hz-.1,-.2,0,u);}
+        else{const u=(t-.7)/.3; x=mezcla(hx*.05,fin[0],u); y=mezcla(-1.05,fin[1],u); z=0;}
+        add(x+Math.cos(a)*.035,y,z+Math.sin(a)*.035,[70,170,80],(y<-.2&&y>-1.78)?.3:.75,f.ini+1.5);
+      }
+    });
+
+    //hojas
+    [[-.15,-.1,.12,-.9,.42,9.5],[.15,-.1,.12,.9,.45,14.5],[-.1,.1,-.25,-.48,.9,4]]
+    .forEach(([bx,by,bz,dx,dy,ini])=>{
+      const n=Math.hypot(dx,dy); dx/=n; dy/=n;
+      for(let i=0;i<1100;i++){
+        const t=Math.random(), tipo=Math.random();
+        const s=tipo<.35?(Math.random()<.5?-1:1):tipo<.5?0:rnd(-1,1);
+        const w=.2*Math.pow(Math.sin(PI*(t*.92+.04)),.8)*(1+.09*Math.sin(t*40))*s;
+        const l=t*1.35;
+        add(bx+dx*l-dy*w,by+dy*l+dx*w-.18*t*t,bz+.2*Math.sin(t*PI)-Math.abs(w)*.4,
+          s===0?[160,230,130]:[45,150,75],tipo<.5?.7:.4,ini+1);
+      }
+    });
+
+    //envoltura
+    const PIE=-1.78;
+    const tope=a=>.72-1.0*Math.pow(Math.max(0,Math.cos(a)),2)+.24*Math.abs(Math.sin(2*a));
+    function papel(a,y,k){
+      const r=.2+(y-PIE)*.47+.025*Math.sin(a*11);
+      add(Math.sin(a)*r,y,Math.cos(a)*r*.52,[232,196,160],k,20,7);
+    }
+    for(let i=0;i<4200;i++){const a=rnd(-PI,PI); papel(a,mezcla(PIE,tope(a),Math.random()),.24);}
+    for(let i=0;i<1100;i++){const a=rnd(-PI,PI); papel(a,tope(a),.75);}
+    for(let i=0;i<800;i++){ //solapas cruzadas al frente
+      const t=Math.random(), lado=i%2?1:-1, a=lado*mezcla(-.35,1.05,t);
+      papel(a,mezcla(PIE,tope(a),t),.65);
+    }
+
+    //nota camara dibujo
+    let W,H,DPR,img,px,escalaNota=.6;
+    function prepararNota(){
+      const t=document.createElement('canvas'); t.width=W; t.height=H;
+      const x=t.getContext('2d',{willReadFrequently:true});
+      let tam=Math.min(W/9,H/8), lineas;
+      do{
+        x.font=`italic 700 ${tam}px Georgia, serif`;
+        lineas=[];
+        MENSAJE.split('\n').forEach(p=>{
+          let l='';
+          p.split(' ').forEach(pal=>{
+            const prueba=l?l+' '+pal:pal;
+            if(x.measureText(prueba).width>W*.86&&l){lineas.push(l); l=pal;} else l=prueba;
+          });
+          lineas.push(l);
+        });
+        tam*=.93;
+      }while(tam>8&&(lineas.length*tam*1.45>H*.7||lineas.some(l=>x.measureText(l).width>W*.9)));
+      const real=tam/.93;
+      x.fillStyle='#fff'; x.textAlign='center'; x.textBaseline='middle';
+      lineas.forEach((l,i)=>x.fillText(l,W/2,H/2+(i-(lineas.length-1)/2)*real*1.45));
+      const d=x.getImageData(0,0,W,H).data, pts=[];
+      for(let y=0;y<H;y+=2) for(let i=0;i<W;i+=2) if(d[(y*W+i)*4+3]>128) pts.push([i,y]);
+      for(let i=pts.length-1;i>0;i--){const j=Math.random()*(i+1)|0; [pts[i],pts[j]]=[pts[j],pts[i]];}
+      P.forEach((p,i)=>{
+        const polvo=i%8===0||!pts.length;
+        const q=polvo?[rnd(0,W),rnd(0,H)]:pts[i%pts.length];
+        p.nx=q[0]+rnd(-1,1); p.ny=q[1]+rnd(-1,1); p.polvo=polvo;
+      });
+      escalaNota=Math.max(.25,Math.min(.85,pts.length/(P.length*.6)));
+    }
+    function medir(){
+      DPR=Math.min(devicePixelRatio||1,1.5);
+      W=c.width=Math.round(innerWidth*DPR); H=c.height=Math.round(innerHeight*DPR);
+      g.width=W>>2; g.height=H>>2;
+      img=ctx.createImageData(W,H); px=img.data;
+      prepararNota();
+    }
+    addEventListener('resize',medir);
+
+    let mx=0,my=0,rx=0,ry=0,abierta=false,nota=0,t=0,antes=null;
+    addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5; my=e.clientY/innerHeight-.5;});
+    function alternar(){
+      abierta=!abierta;
+      btn.textContent=abierta?'Volver al ramo':'Abrir nota';
+      btn.setAttribute('aria-pressed',abierta);
+    }
+    btn.onclick=alternar;
+    addEventListener('keydown',e=>{if(e.key==='Escape'&&abierta) alternar();});
+
+    function cuadro(ahora){
+      const dt=antes===null?0:Math.min((ahora-antes)/1000,.05);
+      antes=ahora; t+=dt;
+      nota=lim(nota+(abierta?dt:-dt)/5); //5 s de transición
+      const k=1-Math.exp(-dt*1.6);       //seguimiento  del ratón
+      ry+=(mx*1.1-ry)*k; rx+=(my*.5-rx)*k;
+
+      const alejar=suave(lim((t-8.5)/9));
+      const camY=mezcla(1.35,-.05,alejar);
+      const S=Math.min(H/5.1,W/4.2)*mezcla(1.55,1,alejar);
+      const cy=Math.cos(ry),sy=Math.sin(ry),cX=Math.cos(rx),sX=Math.sin(rx);
+      const cg=Math.cos(t*.07),sg=Math.sin(t*.07);
+
+      px.fill(0);
+      for(let i=3;i<px.length;i+=4) px[i]=255;
+
+      for(const p of P){
+        const f=suave(lim((t-p.ini)/p.dur)), nube=1-f, arco=Math.sin(f*PI)*.3;
+        const x=p.x*f+(p.cx*cg-p.cz*sg)*nube+Math.cos(p.f+f*3)*arco+Math.sin(t*.5+p.y)*.018;
+        const y=p.y*f+(p.cy+Math.sin(t*.4+p.f)*.08)*nube+Math.sin(p.f+f*3)*arco-camY;
+        const z=p.z*f+(p.cx*sg+p.cz*cg)*nube;
+        const x1=x*cy+z*sy, z1=-x*sy+z*cy;
+        const y1=y*cX-z1*sX, z2=y*sX+z1*cX;
+        const pe=7/(7-z2);
+        let X=W/2+x1*pe*S, Y=H/2-y1*pe*S;
+        let r=mezcla(60,p.r,f), v=mezcla(20,p.g,f), b=mezcla(40,p.b,f);
+
+        const m=suave(lim(nota*1.6-p.ret*.6));
+        if(m>0){
+          const vuelo=Math.sin(m*PI)*40*DPR;
+          const tx=p.nx+Math.sin(t*.7+p.f)*1.2*DPR+mx*18*DPR;
+          const ty=p.ny+Math.cos(t*.6+p.f)*1.2*DPR+my*12*DPR;
+          X=mezcla(X,tx,m)+Math.cos(p.f)*vuelo;
+          Y=mezcla(Y,ty,m)+Math.sin(p.f)*vuelo;
+          const e=p.polvo?.18:escalaNota;
+          r=mezcla(r,255*e,m); v=mezcla(v,130*e,m); b=mezcla(b,190*e,m);
+        }
+        const ix=X|0, iy=Y|0;
+        if(ix<0||iy<0||ix>=W-1||iy>=H-1) continue;
+        const o=(iy*W+ix)*4, q=o+W*4;
+        px[o]+=r;   px[o+1]+=v; px[o+2]+=b;
+        px[o+4]+=r; px[o+5]+=v; px[o+6]+=b;
+        px[q]+=r;   px[q+1]+=v; px[q+2]+=b;
+        px[q+4]+=r; px[q+5]+=v; px[q+6]+=b;
+      }
+      ctx.putImageData(img,0,0);
+      gx.clearRect(0,0,g.width,g.height);
+      gx.drawImage(c,0,0,g.width,g.height);
+      requestAnimationFrame(cuadro);
+    }
+    medir();
+    requestAnimationFrame(cuadro);
+</script>
+</body>
+</html>
